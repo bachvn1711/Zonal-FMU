@@ -1,8 +1,6 @@
 import logging
 from typing import Optional
-import can 
-import platform
-
+import can
 
 log = logging.getLogger(__name__)
 
@@ -16,57 +14,64 @@ class CANMessage:
     def get_data(self):
         return self.msg.data
 
+
 class CANClient:
-    def __init__(self, *args, **kwargs):
-        self._bus = can.interface.Bus(*args, **kwargs)
+    def __init__(self, interface: str = "socketcan", channel: str = "vcan0", bitrate: int = 500000, port: int = None, **kwargs):
+        if interface == "udp_multicast":
+            if port is None:
+                raise ValueError("UDP multicast requires 'port' argument")
+            self._bus = can.interface.Bus(
+                interface="udp_multicast",
+                channel=channel,
+                port=port,
+                bitrate=bitrate,
+                **kwargs
+            )
+        else:
+            self._bus = can.interface.Bus(interface=interface, channel=channel, bitrate=bitrate, **kwargs)
+        log.info(f"CAN bus initialized: {self._bus.channel_info}")
 
     def stop(self):
-        self._bus.shutdown()
+        try:
+            self._bus.shutdown()
+        except Exception as e:
+            log.warning(f"Error shutting down CAN bus: {e}")
 
     def recv(self, timeout: int = 1) -> Optional[CANMessage]:
         try:
             msg = self._bus.recv(timeout)
         except can.CanError:
             msg = None
-            if self._bus:
-                log.error("Error while waiting for recv from CAN", exc_info=True)
-            else:
-                log.debug("Exception received during shutdown")
-
+            log.error("Error while waiting for recv from CAN", exc_info=True)
         if msg:
-            canmsg = CANMessage(msg)
-            return canmsg
+            return CANMessage(msg)
         return None
 
     def send(self, arbitration_id, data):
-        msg = can.Message(arbitration_id=arbitration_id, data=data)
+        msg = can.Message(arbitration_id=arbitration_id, data=data, is_extended_id=False)
         try:
             self._bus.send(msg)
-            if log.isEnabledFor(logging.DEBUG):
-                log.debug("Sent message [channel: %s]: %s", self._bus.channel_info, msg)
-        except can.CanError:
-            log.error("Failed to send message via CAN bus")
+        except can.CanError as e:
+            log.error(f"Failed to send message via CAN bus: {e}")
 
-def create_default_client(channel="vcan0", bitrate=500000) -> CANClient:
-    """
-    Automatically select CAN interface based on OS:
-      - Linux: use socketcan (vcan0)
-      - Windows: try Vector, then fallback to virtual
-    """
+
+def create_default_client(channel: str = "vcan0", bitrate: int = 500000) -> CANClient:
+    import platform
     system = platform.system().lower()
-    log.info(f"Initializing CAN client for {system} system...")
+    log.info(f"create_default_client for system={system}")
 
     try:
         if system == "windows":
-            try:
-                return CANClient(bustype="vector", channel=0, bitrate=bitrate, app_name="PythonCAN")
-            except Exception:
-                log.warning("Vector CAN not found, using virtual CAN bus")
-                return CANClient(bustype="virtual")
+            # UDP multicast
+            return CANClient(
+                interface="udp_multicast",
+                channel="239.0.0.1",  # multicast IP
+                port=50000            # multicast port
+            )
         else:
-            # Linux
-            return CANClient(bustype="socketcan", channel=channel, bitrate=bitrate)
+            # Linux socketcan
+            return CANClient(interface="socketcan", channel=channel, bitrate=bitrate)
     except Exception as e:
         log.error(f"Failed to initialize CAN bus: {e}")
-        log.info("Using virtual CAN as fallback.")
-        return CANClient(bustype="virtual")
+        log.info("Using virtual CAN as fallback (isolated per-process).")
+        return CANClient(interface="virtual")

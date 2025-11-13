@@ -27,7 +27,7 @@ KUKSA_SIGNAL = "Vehicle.CrashOutput.InjectionCrashType"
 # CAN config
 CAN_CHANNEL = "vcan0"
 CAN_BITRATE = 500000
-CAN_ID_CRASH = 0x51
+CAN_ID_CRASH = 0x31C
 
 # --- Global variables ---
 from_kuksa_CrashSignalSimulate_u8 = 0  # current value from Kuksa
