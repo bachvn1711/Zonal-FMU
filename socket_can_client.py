@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 import can
+import platform
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,6 @@ class CANClient:
 
 
 def create_default_client(channel: str = "vcan0", bitrate: int = 500000) -> CANClient:
-    import platform
     system = platform.system().lower()
     log.info(f"create_default_client for system={system}")
 
