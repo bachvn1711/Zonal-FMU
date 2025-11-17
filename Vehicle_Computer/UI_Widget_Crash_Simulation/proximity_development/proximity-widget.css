@@ -1,0 +1,51 @@
+body {
+    font-family: sans-serif;
+    background: #fafafa;
+    margin: 20px;
+}
+
+h2 {
+    margin-bottom: 5px;
+}
+
+#canvas {
+    border: 1px solid #000;
+    background-color: #f0f0f0;
+    touch-action: none;
+    cursor: grab;
+}
+
+#controls {
+    margin-top: 10px;
+}
+
+label {
+    font-size: 14px;
+    display: block;
+    margin-top: 10px;
+}
+
+input[type="range"] {
+    width: 300px;
+}
+
+#proximityBar {
+    height: 20px;
+    background: linear-gradient(to right, green, yellow, red);
+    width: 300px;
+    border: 1px solid #aaa;
+    position: relative;
+    margin-top: 10px;
+}
+
+#proximityFill {
+    height: 100%;
+    background: rgba(255, 255, 255, 0.4);
+    width: 0%;
+}
+
+#movable-img-overlay {
+    position: absolute;
+    pointer-events: none;
+    display: none;
+}

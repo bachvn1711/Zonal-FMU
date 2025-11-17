@@ -1,0 +1,102 @@
+[
+    {
+        "signal": "Vehicle.Cabin.Infotainment.HitAndRun.Activate",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.Chassis.ParkingBrake.IsEngaged",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.Connectivity.Emergency.Upload.Stage",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Connectivity.Emergency.Upload.Status",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Connectivity.Emergency.Notify.Email",
+        "value": "NA"
+    },
+    {
+        "signal": "Vehicle.CrashOutput.AirbagECU.TriggerWakeUp",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.CrashOutput.DetectionCrashType",
+        "value": "255"
+    },
+    {
+        "signal": "Vehicle.CrashOutput.InjectionCrashType",
+        "value": "255"
+    },
+    {
+        "signal": "Vehicle.Exterior.Camera.Front.Activate",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Camera.LeftSide.Activate",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Camera.Rear.Activate",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Camera.RightSide.Activate",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.Application.IsEnabled",
+        "value": "0"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.Front.IsObjectInRange",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.Front.ObjectDirection",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.LeftSide.IsObjectInRange",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.LeftSide.ObjectDirection",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.Rear.IsObjectInRange",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.Rear.ObjectDirection",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.RightSide.IsObjectInRange",
+        "value": "2"
+    },
+    {
+        "signal": "Vehicle.Exterior.Radar.RightSide.ObjectDirection",
+        "value": "3"
+    },
+    {
+        "signal": "Vehicle.LocalStorage.WriteFileName",
+        "value": "NA"
+    },
+    {
+        "signal": "Vehicle.Connectivity.Emergency.Upload.Stage",
+        "value": "0"
+    },
+    {
+        "signal": "Vehicle.Connectivity.Emergency.Upload.Status",
+        "value": "0"
+    },
+    {
+        "signal": "Vehicle.CrashOutput.InjectionCrashType",
+        "value": "0"
+    }
+]

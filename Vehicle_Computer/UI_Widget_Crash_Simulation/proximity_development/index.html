@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Collision Detection</title>
+    <link rel="stylesheet" href="proximity-widget.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Load Tailwind first to prevent conflicts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="../load_syncer/syncer.js"></script>
+</head>
+  <body>
+    <h2>Car Collision Detection Simulation Widget</h2>
+    <canvas id="canvas" width="800" height="400"></canvas>
+    <div id="controls">
+      <label>Close Threshold: <span id="closeValue">30</span> cm</label>
+      <input type="range" id="closeSlider" min="10" max="150" value="30">
+
+      <label>Crash Threshold: <span id="crashValue">0</span> cm</label>
+      <input type="range" id="crashSlider" min="-10" max="10" value="0">
+
+      <div id="proximityBar">
+        <div id="proximityFill"></div>
+      </div>
+    </div>
+    <script src="crash_collision_detector.js"></script>
+    <script src="proximity-widget.js"></script>
+  </body>
+</html>
