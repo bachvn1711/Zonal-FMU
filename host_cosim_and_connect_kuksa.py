@@ -44,7 +44,7 @@ class CoSim_Host:
         self.time = time.time()
 
     def connect_to_broker_thread(self):
-        kuksaDataBroker_IP = '127.0.0.1'
+        kuksaDataBroker_IP = 'localhost'
         kuksaDataBroker_Port = 55555
         
         # Get the list of VSS paths to request from our config

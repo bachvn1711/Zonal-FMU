@@ -92,7 +92,7 @@ def run_cosim():
         #print(f"--- Time: {current_time:.2f}s ---")
 
         # Set input from Kuksha (CSV) to Zonal
-        #print(f"[Kuksha -> Zonal] Sending data: {from_kuksha_CrashSignalSimulate_u8}")
+        print(f"[Kuksha -> Zonal] Sending data: {from_kuksha_CrashSignalSimulate_u8}")
         zonal_ecu.setInteger([zonal_vr['In_From_Kuksha_u8']], [from_kuksha_CrashSignalSimulate_u8])    
         
         # ** Step Zonal: Zonal Gateway processes both inputs **
@@ -102,14 +102,14 @@ def run_cosim():
         
         # Get the data that Zonal passes to the Airbag ECU
         data_for_vsensor = zonal_ecu.getInteger([zonal_vr['Out_To_Airbag_u8']])[0]
-        #print(f"[Zonal -> Airbag]  Passing data: {data_for_airbag}")
+        # print(f"[Zonal -> Airbag]  Passing data: {data_for_airbag}")
         #airbag_ecu.setInteger([airbag_vr['VR_IN_INJECTED_CRASH_TYPE_U8']], [data_for_airbag])
         #data_for_vsensor = airbag_ecu.getInteger([airbag_vr['VR_OUT_DETECTED_CRASH_TYPE_U8']])[0]
         #print(f"[Airbag -> Zonal]  Returning data for next step: {data_from_airbag}\n")
         # Set last data from airbag to zonal
         # At t=0, this will be 0. For subsequent steps, it's the value from the previous step.
         sensor_ecu.setInteger([sensor_vr['CrashInfo']], [data_for_vsensor])
-        
+        print(f"{data_for_vsensor}")
         sensor_ecu.doStep(currentCommunicationPoint=current_time, communicationStepSize=STEP_SIZE)
         sensorData1 = sensor_ecu.getReal([sensor_vr['Sensor1_Output']])[0]
         sensorData2 = sensor_ecu.getReal([sensor_vr['Sensor2_Output']])[0]
@@ -119,11 +119,23 @@ def run_cosim():
         sensorData6 = sensor_ecu.getReal([sensor_vr['Sensor6_Output']])[0]
 
         airbag_ecu.setReal([airbag_vr['VR_IN_SENSOR_1_F32']], [sensorData1])
+        print(f"{sensorData1}")
+
         airbag_ecu.setReal([airbag_vr['VR_IN_SENSOR_2_F32']], [sensorData2])
+        print(f"{sensorData2}")
+
         airbag_ecu.setReal([airbag_vr['VR_IN_SENSOR_3_F32']], [sensorData3])
+        print(f"{sensorData3}")
+
         airbag_ecu.setReal([airbag_vr['VR_IN_SENSOR_4_F32']], [sensorData4])
+        print(f"{sensorData4}")
+
         airbag_ecu.setReal([airbag_vr['VR_IN_SENSOR_5_F32']], [sensorData5])
+        print(f"{sensorData5}")
+
         airbag_ecu.setReal([airbag_vr['VR_IN_SENSOR_6_F32']], [sensorData6])
+        print(f"{sensorData6}")
+
         
 
         # ** Step Airbag: Airbag ECU runs its logic (value + 1) **
@@ -131,7 +143,7 @@ def run_cosim():
         
         # Get the return value from the airbag, which will be used in the *next* loop iteration
         data_from_airbag = airbag_ecu.getInteger([airbag_vr['VR_OUT_DETECTED_CRASH_TYPE_U8']])[0]
-        #print(f"[Airbag -> Zonal]  Returning data for next step: {data_from_airbag}\n")
+        print(f"[Airbag -> Zonal]  Returning data for next step: {data_from_airbag}\n")
         # Set last data from airbag to zonal
         # At t=0, this will be 0. For subsequent steps, it's the value from the previous step.
         zonal_ecu.setInteger([zonal_vr['In_From_Airbag_u8']], [data_from_airbag])

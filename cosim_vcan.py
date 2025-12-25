@@ -4,8 +4,7 @@ import threading
 import logging
 from fmpy import read_model_description, extract
 from fmpy.fmi2 import FMU2Slave
-from kuksa_client.grpc import VSSClient
-from socket_can_client import create_default_client  # module CAN
+from socket_can_client import create_default_client  # corrected CAN client
 
 # --- Logging setup ---
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -19,123 +18,126 @@ START_TIME = 0.0
 STOP_TIME = None
 STEP_SIZE = 0.001
 
-# Kuksa config
-KUKSA_IP = "127.0.0.1"
-KUKSA_PORT = 55555
-KUKSA_SIGNAL = "Vehicle.CrashOutput.InjectionCrashType"
-
 # CAN config
-CAN_CHANNEL = "vcan0"
+CAN_CHANNEL = "239.0.0.1"   # used for UDP multicast (Windows)
 CAN_BITRATE = 500000
-CAN_ID_CRASH = 0x31C
+CAN_ID_RX = 0x58A           # listen this
+CAN_ID_TX = 0x31C           # send this every 20 ms
 
-# --- Global variables ---
-from_kuksa_CrashSignalSimulate_u8 = 0  # current value from Kuksa
-_last_sent_value = None                # to track changes
-
-
-# -----------------------------------------------------------------------------
-# Kuksa subscription thread
-# -----------------------------------------------------------------------------
-def kuksa_listener():
-    """Listen for CrashOutput.InjectionCrashType updates from Kuksa."""
-    global from_kuksa_CrashSignalSimulate_u8
-
-    log.info(f"[KUKSA] Connecting to {KUKSA_IP}:{KUKSA_PORT} ...")
-    with VSSClient(KUKSA_IP, KUKSA_PORT) as client:
-        log.info(f"[KUKSA] Connected. Subscribing to {KUKSA_SIGNAL}")
-        for update in client.subscribe_current_values([KUKSA_SIGNAL]):
-            if KUKSA_SIGNAL in update:
-                new_val = update[KUKSA_SIGNAL].value
-                try:
-                    from_kuksa_CrashSignalSimulate_u8 = int(new_val)
-                except (TypeError, ValueError):
-                    continue
-                log.info(f"[KUKSA] InjectionCrashType updated → {new_val}")
+last_received_value = 0     # from CAN 0x58A
 
 
-# -----------------------------------------------------------------------------
-# Co-simulation (FMUs + CAN)
-# -----------------------------------------------------------------------------
+# -------------------------------------------------------------------------
+# CAN Listener Thread
+# -------------------------------------------------------------------------
+def can_listener():
+    global last_received_value
+
+    log.info("[CAN-LISTENER] Opening CAN channel (UDP multicast for Windows)...")
+    can_rx = create_default_client()   # on Windows → UDP multicast
+
+    while True:
+        msg = can_rx.recv(timeout=1)
+        if msg is None:
+            continue
+
+        arb_id = msg.get_arbitration_id()
+        data = list(msg.get_data())
+
+        if arb_id == CAN_ID_RX:
+            last_received_value = data[0]
+            log.info(f"[CAN RX] ID=0x{arb_id:X} DATA={data}")
+
+    can_rx.stop()
+
+
+# -------------------------------------------------------------------------
+# Co-simulation Thread
+# -------------------------------------------------------------------------
 def run_cosim():
-    """Co-simulate Airbag ECU + Sensor, send Kuksa signal to CAN (only on change)."""
-    global _last_sent_value
+    log.info("--- Starting Co-simulation (CAN → FMU → CAN) ---")
 
-    # --- Load FMUs ---
     airbag_desc = read_model_description(VECU_AIRBAG_FMU_PATH)
     sensor_desc = read_model_description(VSENSOR_FMU_PATH)
 
     unzip_airbag = extract(VECU_AIRBAG_FMU_PATH)
-    unzip_vsensor = extract(VSENSOR_FMU_PATH)
+    unzip_sensor = extract(VSENSOR_FMU_PATH)
 
-    airbag_ecu = FMU2Slave(
+    airbag = FMU2Slave(
         guid=airbag_desc.guid,
         modelIdentifier=airbag_desc.coSimulation.modelIdentifier,
         unzipDirectory=unzip_airbag
     )
-    sensor_ecu = FMU2Slave(
+    sensor = FMU2Slave(
         guid=sensor_desc.guid,
         modelIdentifier=sensor_desc.coSimulation.modelIdentifier,
-        unzipDirectory=unzip_vsensor
+        unzipDirectory=unzip_sensor
     )
 
-    for fmu in [sensor_ecu, airbag_ecu]:
+    for fmu in [sensor, airbag]:
         fmu.instantiate()
-        fmu.setupExperiment(startTime=START_TIME, stopTime=STOP_TIME)
+        fmu.setupExperiment(startTime=START_TIME)
         fmu.enterInitializationMode()
         fmu.exitInitializationMode()
 
     airbag_vr = {v.name: v.valueReference for v in airbag_desc.modelVariables}
     sensor_vr = {v.name: v.valueReference for v in sensor_desc.modelVariables}
 
-    log.info("--- Starting Airbag + Sensor Co-Simulation (Kuksa + CAN) ---")
-    can_client = create_default_client(channel=CAN_CHANNEL, bitrate=CAN_BITRATE)
+    # CAN TX client
+    can_tx = create_default_client()
 
-    current_time = START_TIME
+    current_time = 0.0
+    last_tx_time = time.time()
 
     try:
         while True:
-            # --- Feed Kuksa input to Sensor FMU ---
-            sensor_ecu.setInteger([sensor_vr['CrashInfo']], [from_kuksa_CrashSignalSimulate_u8])
-            sensor_ecu.doStep(currentCommunicationPoint=current_time, communicationStepSize=STEP_SIZE)
 
-            # --- Propagate to Airbag ECU ---
+            # feed the sensor FMU with CAN value from 0x58A
+            sensor.setInteger([sensor_vr["CrashInfo"]], [last_received_value])
+            sensor.doStep(currentCommunicationPoint=current_time, communicationStepSize=STEP_SIZE)
+
+            # propagate sensor output → airbag FMU
             sensor_values = [
-                sensor_ecu.getReal([sensor_vr[f'Sensor{i}_Output']])[0] for i in range(1, 7)
+                sensor.getReal([sensor_vr[f"Sensor{i}_Output"]])[0]
+                for i in range(1, 7)
             ]
-            for i, val in enumerate(sensor_values, start=1):
-                airbag_ecu.setReal([airbag_vr[f'VR_IN_SENSOR_{i}_F32']], [val])
+            for i, v in enumerate(sensor_values, start=1):
+                airbag.setReal([airbag_vr[f"VR_IN_SENSOR_{i}_F32"]], [v])
 
-            airbag_ecu.doStep(currentCommunicationPoint=current_time, communicationStepSize=STEP_SIZE)
+            airbag.doStep(currentCommunicationPoint=current_time, communicationStepSize=STEP_SIZE)
 
-            # --- Only send CAN when Kuksa value changed ---
-            crash_value = from_kuksa_CrashSignalSimulate_u8
-            if crash_value != _last_sent_value:
-                data = [crash_value, 0, 0, 0, 0, 0, 0, 0]
-                can_client.send(CAN_ID_CRASH, data)
-                log.info(f"[{current_time:.3f}s] Sent CAN 0x{CAN_ID_CRASH:X} → {data}")
-                _last_sent_value = crash_value
+            data_from_airbag = airbag.getInteger([airbag_vr['VR_OUT_DETECTED_CRASH_TYPE_U8']])[0]
+
+            # --- SEND CAN EVERY 20ms ---
+            now = time.time()
+            if now - last_tx_time >= 0.020:
+                data = [0, 0, 0, data_from_airbag]
+                can_tx.send(CAN_ID_TX, data)
+                log.info(f"[CAN TX] Sent ID=0x{CAN_ID_TX:X} DATA={data}")
+                last_tx_time = now
 
             current_time += STEP_SIZE
             time.sleep(STEP_SIZE)
 
     except KeyboardInterrupt:
-        log.info("Simulation stopped by user.")
+        log.info("Stopped by user.")
+
     finally:
-        can_client.stop()
-        for fmu in [sensor_ecu, airbag_ecu]:
+        can_tx.stop()
+        for fmu in [airbag, sensor]:
             fmu.terminate()
             fmu.freeInstance()
-        log.info("--- Simulation Finished ---")
+
+        log.info("--- Simulation finished ---")
 
 
-# -----------------------------------------------------------------------------
+# -------------------------------------------------------------------------
 # Main
-# -----------------------------------------------------------------------------
-if __name__ == '__main__':
+# -------------------------------------------------------------------------
+if __name__ == "__main__":
     if not os.path.exists(VECU_AIRBAG_FMU_PATH) or not os.path.exists(VSENSOR_FMU_PATH):
-        log.error("ERROR: FMU files not found!")
-    else:
-        kuksa_thread = threading.Thread(target=kuksa_listener, daemon=True)
-        kuksa_thread.start()
-        run_cosim()
+        log.error("FMU files not found!")
+        exit(1)
+
+    threading.Thread(target=can_listener, daemon=True).start()
+    run_cosim()
